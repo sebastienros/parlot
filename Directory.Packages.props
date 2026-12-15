@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="System.Memory" Version="4.6.3" />
-    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
     <!-- The generator runs in the consumer's compiler host. Upgrading Roslyn can cause CS9057 on
          supported SDKs even when Parlot builds. MinimumSdkCompatibilityTests checks the packaged analyzer. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
@@ -18,6 +18,6 @@
     <!-- Global Package References -->
     <GlobalPackageReference Include="PolySharp" Version="1.17.1" />
     <!-- Testing -->
-    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
   </ItemGroup>
 </Project>
