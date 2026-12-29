@@ -1,3 +1,4 @@
+using Parlot.Tests;
 using System;
 using System.IO;
 using System.Threading;
@@ -27,6 +28,32 @@ public class RecursionTests
             Assert.Equal(3, depth);
         });
     }
+
+    [Fact]
+    public void Deep_Input_Fails_Whatever_Stack_Each_Level_Takes() =>
+        // Overflowing the stack would end the test process
+        ChildProcess.RunTest(typeof(RecursionTests), nameof(Deep_Input_Fails_Whatever_Stack_Each_Level_Takes), static () =>
+        {
+            foreach (var stackSize in new[] { 256 * 1024, 1024 * 1024 })
+            {
+                OnStack(stackSize, static () =>
+                {
+                    Assert.False(RecursionGrammars.LargeList(DeepList, out _, out var failure));
+                    Assert.True(failure.NestedTooDeeply);
+
+                    using var reader = new StringReader(DeepList);
+                    Assert.False(RecursionGrammars.LargeList(reader, out _, out failure));
+                    Assert.True(failure.NestedTooDeeply);
+
+                    Assert.False(RecursionGrammars.LargeTrackedList(DeepList, out _, out failure));
+                    Assert.True(failure.NestedTooDeeply);
+
+                    // A parse that fits the stack is unaffected
+                    Assert.True(RecursionGrammars.LargeList("[[item]]", out var value, out _));
+                    Assert.Equal(2, value.Depth);
+                });
+            }
+        });
 
     [Fact]
     public void Deep_Prefix_Operator_Chains_Are_Read_In_A_Loop()
@@ -204,7 +231,9 @@ public class RecursionTests
     }
 #endif
 
-    internal static void OnSmallStack(Action action)
+    internal static void OnSmallStack(Action action) => OnStack(1024 * 1024, action);
+
+    private static void OnStack(int stackSize, Action action)
     {
         Exception failure = null;
         var thread = new Thread(() =>
@@ -217,14 +246,14 @@ public class RecursionTests
             {
                 failure = e;
             }
-        }, maxStackSize: 1024 * 1024);
+        }, stackSize);
 
         thread.Start();
         thread.Join();
 
         if (failure is not null)
         {
-            throw new InvalidOperationException("The parse failed on a 1 MB stack.", failure);
+            throw new InvalidOperationException($"The parse failed on a {stackSize / 1024} KB stack.", failure);
         }
     }
 }

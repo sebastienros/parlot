@@ -40,6 +40,24 @@ public static partial class RecursionGrammars
         Recursive<int>(static list => Between(Literals.Char('['), list, Literals.Char(']'))
             .Or(Literals.Text("item").Then<int>(static (context, _) => throw new ParseException("Rejected", context.Scanner.Cursor.Position))));
 
+    [GenerateParser(nameof(LargeList))]
+    public static Parser<LargeValue> BuildLargeList() =>
+        Recursive<LargeValue>(static list => Between(Literals.Char('['), list, Literals.Char(']'))
+            .Then(static value => new LargeValue { Depth = value.Depth + 1 })
+            .Or(Literals.Text("item").Then(static _ => default(LargeValue))));
+
+    // A grammar which tracks its positions, and so is generated differently
+    [GenerateParser(nameof(LargeTrackedList))]
+    public static Parser<LargeValue> BuildLargeTrackedList()
+    {
+        var list = Deferred<LargeValue>();
+        list.Parser = list.AndSkip(Literals.Char('+'))
+            .Or(Between(Literals.Char('['), list, Literals.Char(']')))
+            .Or(Literals.Text("item").Then(static _ => default(LargeValue)));
+
+        return list;
+    }
+
     // The nesting depth of brackets around "item"
     private static Parser<int> ListGrammar() =>
         Recursive<int>(static list => Between(Literals.Char('['), list, Literals.Char(']')).Then(static depth => depth + 1)

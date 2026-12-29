@@ -14,7 +14,7 @@ dotnet build                       # all TFMs: net472, netstandard2.0, net8.0, n
 dotnet test test/Parlot.Tests/Parlot.Tests.csproj -f net10.0
 dotnet test test/Parlot.SourceGenerator.Tests/Parlot.SourceGenerator.Tests.csproj   # net10.0 only
 dotnet test test/Parlot.Standalone.Tests/Parlot.Standalone.Tests.csproj              # net8.0/net10.0; net472 on Windows, no Parlot reference
-dotnet build test/Parlot.Standalone.NetStandard/Parlot.Standalone.NetStandard.csproj # netstandard2.0 generated consumer
+dotnet build test/Parlot.Standalone.NetStandard/Parlot.Standalone.NetStandard.csproj # netstandard2.0/2.1 generated consumer
 ```
 
 Develop and validate against `net10.0` first; only widen to the other TFMs once the behaviour is right.

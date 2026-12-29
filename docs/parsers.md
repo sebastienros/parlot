@@ -32,14 +32,21 @@ and each prefix operator applied by an [operator table](#operator-tables). Excee
 which fails the whole parse: a choice doesn't try its next alternative, `TryParse` returns `false` with the error and
 `Parse` throws.
 
-Without a limit, the `Deferred` and `Recursive` parsers check the stack of the thread on each entry, with
+Without a limit, the `Deferred` and `Recursive` parsers check the stack of the thread as they recurse, with
 `RuntimeHelpers.TryEnsureSufficientExecutionStack()` (`EnsureSufficientExecutionStack()` below .NET Standard 2.1), and fail
 the whole parse the same way, with the error "The input is nested too deeply to be parsed on the remaining stack.", rather
 than overflowing the stack, which would end the process. How deep a grammar can go then depends on the stack of the thread
-and on the stack each level of the grammar takes; a limit makes it independent of both. Each entry increments a counter
-and the stack is checked on every 16th one, so a grammar recurses at most 16 levels past a check, which the runtime's
-margin (64 KB or more) leaves room for. `Unary` and the prefix operators of an operator table read their operators in a
-loop, so a chain of operators doesn't use the stack, whatever its length; the levels they count are only for the limit.
+and on the stack each level of the grammar takes; a limit makes it independent of both.
+
+The runtime's check is made when a parser is entered 4 to 8 KB of stack away from where the last one was made: a grammar
+whose levels take little stack doesn't pay for it on each entry, and one whose levels take a lot is checked on each of them.
+On .NET the check leaves 128 KB of stack free on 64-bit and 64 KB on 32-bit, on .NET Framework half of the stack. This has
+to hold these 8 KB, one level of the grammar and the exception: a grammar with a single level which takes about as much
+stack as is left free can still overflow it. A [source-generated](source-generation.md) parser built for .NET Standard 2.1,
+which can't tell where the stack is, makes the check on each entry.
+
+`Unary` and the prefix operators of an operator table read their operators in a loop, so a chain of operators doesn't use
+the stack, whatever its length; the levels they count are only for the limit.
 
 Both failures set `IsNestedTooDeeply` on the `ParseException`, and on the `ParseError` that `TryParse` and `TryMatch` return,
 to tell them from a syntax error without comparing messages: an application can then reject the input as too complex

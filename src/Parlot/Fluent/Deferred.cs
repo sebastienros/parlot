@@ -165,7 +165,7 @@ public sealed class Deferred<T> : Parser<T>, ISeekablePrefixes, ISourceable, ILo
         }
 
         // Deep input fails instead of overflowing the stack
-        context.EnsureSufficientStack();
+        context.EnsureSufficientStackNotInlined();
 
         // A parser which can't be invoked again where it is active has nothing to track, unless the context limits the
         // recursion or skips white space with a parser that can invoke it
@@ -197,7 +197,7 @@ public sealed class Deferred<T> : Parser<T>, ISeekablePrefixes, ISourceable, ILo
         }
 
         // Deep input fails instead of overflowing the stack
-        context.EnsureSufficientStack();
+        context.EnsureSufficientStackNotInlined();
 
         context.EnterParser(this);
 
