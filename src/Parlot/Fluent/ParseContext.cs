@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Parlot.Fluent;
@@ -238,9 +239,9 @@ public class ParseContext
     // A byte is enough since only its low bits are tested, and it wraps around at a multiple of the check interval
     private byte _cancellationCheckCount;
 
-    // The recursive parsers entered since the stack was last checked, see EnsureSufficientStack(). Starts at 0 so that the
-    // first entry checks it.
-    private byte _stackCheckCount;
+    // The 4 KB page of the stack on which it was last checked, see EnsureSufficientStack(). Its low byte is enough, and doesn't
+    // make the context larger.
+    private byte _checkedStackPage;
 
     // The levels of recursion entered. A field even in the context of the generated parsers, which keeps the state
     // they don't use in ColdState: a parse with a limit would otherwise allocate it.
@@ -271,6 +272,10 @@ public class ParseContext
         CancellationToken cancellationToken = default)
     {
         ThrowHelper.ThrowIfNegative(maxRecursionDepth, nameof(maxRecursionDepth));
+
+        // Half a wrap away from where the context is created, such that the first recursive parser entered normally checks the
+        // stack
+        _checkedStackPage = unchecked((byte)(StackPage() + 128));
 
         Scanner = scanner ?? throw new ArgumentNullException(nameof(scanner));
         _skipMask = useNewLines ? (byte)CharacterMask.WhiteSpace : (byte)CharacterMask.WhiteSpaceOrNewLine;
@@ -1402,22 +1407,59 @@ public class ParseContext
     /// <c>Unary</c> and prefix operators read their chains in a loop, so they don't recurse.
     /// </summary>
     /// <remarks>
-    /// The stack is checked on every 16th entry: any 16 consecutive entries contain a check, so the parsers never recurse
-    /// more than 16 levels below the last one, which the margin of the runtime's check (64 KB or more) leaves room for.
+    /// <para>
+    /// The runtime's check costs too much to make on each entry, and a number of entries doesn't bound the stack they take,
+    /// which depends on the grammar. So it is made when the stack is neither on the page of the last check nor on a page next
+    /// to it: never more than 8 KB deeper than a check which passed, plus the level being entered.
+    /// </para>
+    /// <para>
+    /// Both neighbours, so that a parser which recurses back and forth across the edge of a page isn't checked each time. Only
+    /// the low byte of the page is kept, which repeats every 1 MB: between two entries the stack can't grow that much. It can
+    /// match by chance on another thread, like the one of an asynchronous parse, which is then checked once it recurses 8 KB
+    /// deeper.
+    /// </para>
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void EnsureSufficientStack()
     {
-        const int mask = 0xF;
+        var page = StackPage();
 
-        if ((unchecked(_stackCheckCount++) & mask) == 0)
+#if !NETSTANDARD2_1
+        // Unsigned, to compare with both neighbours at once
+        if (unchecked((byte)(page - _checkedStackPage + 1)) > 2)
+#endif
         {
-            CheckStack();
+            CheckStack(page);
         }
     }
 
+#if !PARLOT_STANDALONE
+    // For Deferred<T>. Inlined there, the local whose address the check takes would be part of the frame of Parse() and would
+    // keep it from tail calling: less nesting would fit in the stack. The generated parsers inline the check, a call costs them
+    // more than that.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private void CheckStack()
+    internal void EnsureSufficientStackNotInlined() => EnsureSufficientStack();
+#endif
+
+    // The low byte of the number of the 4 KB page of the stack that the caller is on
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static byte StackPage()
+    {
+#if NETSTANDARD2_1
+        // Generated parsers only: .NET Standard 2.1 has no Unsafe type to tell where the stack is, so each entry is checked
+        return 0;
+#else
+        // The offset of a local from the null reference of an empty span is its address, without unsafe code, which the
+        // assemblies that the generated parsers embed this file in don't have to allow
+        byte local = 0;
+        nint address = Unsafe.ByteOffset(ref MemoryMarshal.GetReference(default(Span<byte>)), ref local);
+
+        return unchecked((byte)(address >> 12));
+#endif
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void CheckStack(byte page)
     {
 #if NETCOREAPP2_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -1434,6 +1476,9 @@ public class ParseContext
             ThrowInsufficientStack();
         }
 #endif
+
+        // Only a page which passed is kept: a context used again where the check failed checks again
+        _checkedStackPage = page;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

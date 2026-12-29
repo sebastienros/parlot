@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFrameworks>netstandard2.0;netstandard2.1</TargetFrameworks>
     <LangVersion>10</LangVersion>
     <IsPackable>false</IsPackable>
     <SignAssembly>false</SignAssembly>
@@ -9,7 +9,8 @@
     <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/GeneratedFiles</CompilerGeneratedFilesOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="System.Memory" />
+    <!-- .NET Standard 2.1 is built without it, so that the generated parsers only use what the framework has -->
+    <PackageReference Include="System.Memory" Condition="'$(TargetFramework)' == 'netstandard2.0'" />
     <Compile Include="../Parlot.Standalone.Tests/DiagnosticsGrammars.cs" Link="DiagnosticsGrammars.cs" />
     <AdditionalFiles Include="../Parlot.Standalone.Tests/DiagnosticsGrammars.parlot.cs" Link="DiagnosticsGrammars.parlot.cs" />
     <Compile Include="../Parlot.Standalone.Tests/Grammar.cs" Link="Grammar.cs" />

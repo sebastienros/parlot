@@ -234,7 +234,7 @@ allocation. The scanner, cursor, and context use the shared runtime implementati
   comparison per entry and allocates nothing.
 - Recursion that consumes input is bounded like at runtime (see
   [Limiting parser recursion](parsers.md#limiting-parser-recursion)). `Deferred` and `Recursive` parsers check the stack
-  of the thread on each entry, and input nested too deeply for it makes the entry point return `false` instead of
+  of the thread as they recurse, and input nested too deeply for it makes the entry point return `false` instead of
   overflowing the stack and ending the process. `Unary` and the prefix operators of `Operators()` read their operators in
   a loop, so their chains don't use the stack. The diagnostics overload
   returns the error "The input is nested too deeply to be parsed on the remaining stack." at the position where it was
